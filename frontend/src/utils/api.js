@@ -6,12 +6,9 @@ const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
-// Request interceptor
+/* ===================== REQUEST INTERCEPTOR ===================== */
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -20,12 +17,10 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Response interceptor
+/* ===================== RESPONSE INTERCEPTOR ===================== */
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -54,6 +49,7 @@ api.interceptors.response.use(
   }
 );
 
+/* ===================== AUTH API ===================== */
 export const authAPI = {
   sendOTP: (email) => api.post('/api/auth/send-otp', { email }),
   verifyOTP: (email, otp) => api.post('/api/auth/verify-otp', { email, otp }),
@@ -62,42 +58,62 @@ export const authAPI = {
   checkAuth: () => api.get('/api/auth/check'),
 };
 
+/* ===================== FILES API ===================== */
 export const filesAPI = {
-  // File operations
-  uploadFile: (formData) => api.post('/api/files/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  }),
-  
-  listFiles: (params) => api.get('/api/files/list', { params }),
-  
-  downloadFile: (fileId, userId) => 
+  // File upload ✅ FIXED
+  uploadFile: (formData) =>
+    api.post('/api/files/upload', formData),
+    // ❌ DO NOT set Content-Type manually
+
+  listFiles: (params) =>
+    api.get('/api/files/list', { params }),
+
+  downloadFile: (fileId, userId) =>
     api.get(`/api/files/download/${fileId}?user_id=${userId}`, {
       responseType: 'blob',
     }),
-  
-  deleteFile: (fileId, userId, permanent = false) => 
-    api.delete(`/api/files/delete/${fileId}?user_id=${userId}&permanent=${permanent}`),
-  
-  restoreFile: (fileId, userId) => 
+
+  deleteFile: (fileId, userId, permanent = false) =>
+    api.delete(
+      `/api/files/delete/${fileId}?user_id=${userId}&permanent=${permanent}`
+    ),
+
+  restoreFile: (fileId, userId) =>
     api.post(`/api/files/restore/${fileId}?user_id=${userId}`),
-  
-  moveFile: (fileId, userId, targetParentId) => 
-    api.post('/api/files/move', { file_id: fileId, user_id: userId, target_parent_id: targetParentId }),
-  
-  renameFile: (fileId, userId, newName) => 
-    api.put(`/api/files/rename/${fileId}`, { file_id: fileId, user_id: userId, new_name: newName }),
-  
-  // Folder operations
-  createFolder: (userId, name, parentId = null) => 
-    api.post('/api/files/create-folder', { user_id: userId, name, parent_id: parentId }),
-  
+
+  moveFile: (fileId, userId, targetParentId) =>
+    api.post('/api/files/move', {
+      file_id: fileId,
+      user_id: userId,
+      target_parent_id: targetParentId,
+    }),
+
+  renameFile: (fileId, userId, newName) =>
+    api.put(`/api/files/rename/${fileId}`, {
+      file_id: fileId,
+      user_id: userId,
+      new_name: newName,
+    }),
+
+  // Folder
+  createFolder: (userId, name, parentId = null) =>
+    api.post('/api/files/create-folder', {
+      user_id: userId,
+      name,
+      parent_id: parentId,
+    }),
+
   // Search
-  searchFiles: (userId, query) => 
-    api.get('/api/files/search', { params: { user_id: userId, q: query } }),
-  
-  // Recent files
-  getRecentFiles: (userId, limit = 20) => 
-    api.get('/api/files/recent', { params: { user_id: userId, limit } }),
+  searchFiles: (userId, query) =>
+    api.get('/api/files/search', {
+      params: { user_id: userId, q: query },
+    }),
+
+  // Recent
+  getRecentFiles: (userId, limit = 20) =>
+    api.get('/api/files/recent', {
+      params: { user_id: userId, limit },
+    }),
 };
 
 export default api;

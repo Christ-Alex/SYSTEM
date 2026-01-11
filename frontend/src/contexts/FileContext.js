@@ -18,23 +18,23 @@ export const FileProvider = ({ children }) => {
 
   const fetchFiles = useCallback(async (userId, parentId = null, showTrashed = false) => {
     if (!userId) return;
-    
+
     setLoading(true);
     try {
       const params = { user_id: userId, parent_id: parentId };
       if (showTrashed) params.trashed = true;
-      
+
       const response = await filesAPI.listFiles(params);
-      
+
       const items = response.data.items || [];
       const fileItems = items.filter(item => !item.is_folder);
       const folderItems = items.filter(item => item.is_folder);
-      
+
       setFiles(fileItems);
       setFolders(folderItems);
       setStorageInfo(response.data.storage_info);
       setCurrentFolder(parentId);
-      
+
       return { files: fileItems, folders: folderItems, storage: response.data.storage_info };
     } catch (error) {
       toast.error('Failed to load files');
@@ -46,32 +46,43 @@ export const FileProvider = ({ children }) => {
   }, []);
 
   const uploadFile = async (file, userId, parentId = null) => {
+  // ✅ HARD GUARD (this is important)
+    if (!userId) {
+      console.error("Upload blocked: userId is missing");
+      toast.error("User not authenticated");
+      return;
+    }
+
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('user_id', userId);
-    if (parentId) formData.append('parent_id', parentId);
+    formData.append('user_id', String(userId)); // ✅ force string
+
+    if (parentId !== null) {
+      formData.append('parent_id', String(parentId)); // ✅ safe
+    }
 
     try {
       const response = await filesAPI.uploadFile(formData);
+
       toast.success('File uploaded successfully!');
-      
-      // Refresh file list
       await fetchFiles(userId, parentId);
-      
+
       return { success: true, data: response.data };
     } catch (error) {
-      return { success: false, error: error.response?.data?.error || 'Upload failed' };
+      console.error('Upload error:', error);
+      return {
+        success: false,
+        error: error.response?.data?.error || 'Upload failed'
+      };
     }
   };
+
 
   const createFolder = async (userId, name, parentId = null) => {
     try {
       const response = await filesAPI.createFolder(userId, name, parentId);
       toast.success('Folder created successfully!');
-      
-      // Refresh file list
       await fetchFiles(userId, parentId);
-      
       return { success: true, data: response.data };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Failed to create folder' };
@@ -82,13 +93,8 @@ export const FileProvider = ({ children }) => {
     try {
       await filesAPI.deleteFile(fileId, userId, permanent);
       toast.success(`File ${permanent ? 'deleted' : 'moved to trash'} successfully!`);
-      
-      // Refresh file list
       await fetchFiles(userId, currentFolder);
-      
-      // Clear selection
       setSelectedItems(new Set());
-      
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Delete failed' };
@@ -99,10 +105,7 @@ export const FileProvider = ({ children }) => {
     try {
       await filesAPI.restoreFile(fileId, userId);
       toast.success('File restored successfully!');
-      
-      // Refresh file list
       await fetchFiles(userId, currentFolder);
-      
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Restore failed' };
@@ -113,10 +116,7 @@ export const FileProvider = ({ children }) => {
     try {
       await filesAPI.moveFile(fileId, userId, targetParentId);
       toast.success('File moved successfully!');
-      
-      // Refresh file list
       await fetchFiles(userId, currentFolder);
-      
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Move failed' };
@@ -127,10 +127,7 @@ export const FileProvider = ({ children }) => {
     try {
       await filesAPI.renameFile(fileId, userId, newName);
       toast.success('File renamed successfully!');
-      
-      // Refresh file list
       await fetchFiles(userId, currentFolder);
-      
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Rename failed' };
@@ -149,7 +146,7 @@ export const FileProvider = ({ children }) => {
       const items = response.data.results || [];
       const fileItems = items.filter(item => !item.is_folder);
       const folderItems = items.filter(item => item.is_folder);
-      
+
       setFiles(fileItems);
       setFolders(folderItems);
       setSearchQuery(query);
@@ -164,8 +161,6 @@ export const FileProvider = ({ children }) => {
   const downloadFile = async (fileId, userId, filename) => {
     try {
       const response = await filesAPI.downloadFile(fileId, userId);
-      
-      // Create blob and download link
       const blob = new Blob([response.data]);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -175,7 +170,6 @@ export const FileProvider = ({ children }) => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      
       toast.success('Download started!');
     } catch (error) {
       toast.error('Download failed');
